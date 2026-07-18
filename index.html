@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Family Tap! 🎉 The Get-To-Know-You Game</title>
+<style>
+  :root{
+    --purple:#7c3aed; --pink:#ec4899; --orange:#f97316; --yellow:#facc15;
+    --teal:#14b8a6; --blue:#3b82f6; --red:#ef4444; --green:#22c55e;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    font-family:'Trebuchet MS','Comic Sans MS',system-ui,sans-serif;
+    background:linear-gradient(135deg,#4f46e5 0%,#7c3aed 30%,#ec4899 65%,#f97316 100%);
+    background-attachment:fixed;
+    min-height:100%;
+    color:#fff;
+    overflow-x:hidden;
+  }
+  /* floating background shapes */
+  .bg-shape{position:fixed;border-radius:50%;opacity:.14;pointer-events:none;animation:float 14s ease-in-out infinite;z-index:0;}
+  @keyframes float{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-40px) rotate(12deg)}}
+
+  .screen{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:22px 18px 40px;display:none;flex-direction:column;align-items:center;}
+  .screen.active{display:flex;}
+
+  h1.logo{
+    font-size:clamp(2.2rem,8vw,3.2rem);text-align:center;line-height:1.1;margin:10px 0 4px;
+    text-shadow:3px 3px 0 rgba(0,0,0,.25);letter-spacing:1px;
+  }
+  .logo .tap-word{
+    display:inline-block;color:var(--yellow);
+    animation:wiggle 2.4s ease-in-out infinite;
+  }
+  @keyframes wiggle{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg)}}
+  .tagline{text-align:center;font-size:1.05rem;opacity:.92;margin-bottom:22px;}
+
+  /* ---------- SETUP ---------- */
+  .panel{
+    width:100%;background:rgba(255,255,255,.14);backdrop-filter:blur(8px);
+    border:2px solid rgba(255,255,255,.35);border-radius:24px;padding:20px;
+    box-shadow:0 10px 30px rgba(0,0,0,.2);
+  }
+  .panel h2{font-size:1.2rem;margin-bottom:12px;text-align:center;}
+  .player-row{display:flex;align-items:center;gap:10px;margin-bottom:10px;}
+  .avatar-pick{
+    width:46px;height:46px;min-width:46px;border-radius:50%;border:3px solid #fff;
+    font-size:1.4rem;display:flex;align-items:center;justify-content:center;cursor:pointer;
+    background:var(--pc,#7c3aed);transition:transform .15s;user-select:none;
+  }
+  .avatar-pick:active{transform:scale(1.15);}
+  .player-row input{
+    flex:1;min-width:0;padding:12px 14px;border-radius:14px;border:none;font-size:1.05rem;
+    font-family:inherit;background:rgba(255,255,255,.92);color:#333;outline:none;
+  }
+  .player-row input::placeholder{color:#999;}
+  .remove-btn{
+    background:rgba(0,0,0,.22);border:none;color:#fff;width:34px;height:34px;min-width:34px;
+    border-radius:50%;font-size:1.1rem;cursor:pointer;line-height:1;
+  }
+  .add-player{
+    width:100%;padding:12px;border:2px dashed rgba(255,255,255,.6);background:transparent;
+    color:#fff;border-radius:14px;font-size:1rem;font-family:inherit;cursor:pointer;margin-top:4px;
+  }
+  .add-player:disabled{opacity:.4;cursor:not-allowed;}
+
+  .big-btn{
+    margin-top:22px;padding:16px 44px;font-size:1.4rem;font-family:inherit;font-weight:bold;
+    border:none;border-radius:50px;cursor:pointer;color:#5b21b6;
+    background:linear-gradient(180deg,#fde047,#facc15);
+    box-shadow:0 6px 0 #ca8a04,0 12px 24px rgba(0,0,0,.25);
+    transition:transform .1s, box-shadow .1s;letter-spacing:.5px;
+  }
+  .big-btn:active{transform:translateY(4px);box-shadow:0 2px 0 #ca8a04,0 6px 12px rgba(0,0,0,.25);}
+  .big-btn:disabled{filter:grayscale(.6);opacity:.6;cursor:not-allowed;}
+
+  /* ---------- GAME ---------- */
+  .topbar{width:100%;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+  .topbar .round{font-size:.95rem;background:rgba(0,0,0,.22);padding:6px 14px;border-radius:20px;}
+  .icon-btn{background:rgba(0,0,0,.22);border:none;color:#fff;padding:6px 14px;border-radius:20px;font-family:inherit;font-size:.95rem;cursor:pointer;}
+
+  .turn-banner{
+    width:100%;text-align:center;margin:8px 0 14px;
+  }
+  .turn-banner .whose{font-size:.95rem;opacity:.85;text-transform:uppercase;letter-spacing:2px;}
+  .turn-banner .pname{
+    font-size:2rem;font-weight:bold;text-shadow:2px 2px 0 rgba(0,0,0,.25);
+    display:flex;align-items:center;justify-content:center;gap:10px;
+  }
+  .turn-banner .pavatar{
+    width:44px;height:44px;border-radius:50%;border:3px solid #fff;display:inline-flex;
+    align-items:center;justify-content:center;font-size:1.3rem;background:var(--pc,#7c3aed);
+  }
+
+  /* the card */
+  .card-zone{width:100%;min-height:300px;display:flex;align-items:center;justify-content:center;perspective:1200px;margin-bottom:16px;}
+  .card{
+    width:100%;max-width:440px;min-height:290px;border-radius:26px;position:relative;
+    transform-style:preserve-3d;transition:transform .6s cubic-bezier(.4,1.4,.6,1);
+  }
+  .card.flipped{transform:rotateY(180deg);}
+  .card-face{
+    position:absolute;inset:0;border-radius:26px;backface-visibility:hidden;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:26px;text-align:center;box-shadow:0 14px 34px rgba(0,0,0,.3);
+  }
+  .card-back{
+    background:repeating-linear-gradient(45deg,#7c3aed,#7c3aed 22px,#8b5cf6 22px,#8b5cf6 44px);
+    border:6px solid #fff;
+  }
+  .card-back .qmark{font-size:5rem;animation:pulse 1.6s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+  .card-back .hint{font-size:1.05rem;margin-top:10px;opacity:.9;}
+  .card-front{
+    background:#fffbeb;color:#3b2b0a;border:6px solid var(--cardcolor,#f97316);
+    transform:rotateY(180deg);
+  }
+  .card-front .cat{
+    font-size:.85rem;font-weight:bold;text-transform:uppercase;letter-spacing:2px;
+    color:#fff;background:var(--cardcolor,#f97316);padding:5px 16px;border-radius:20px;margin-bottom:16px;
+  }
+  .card-front .question{font-size:clamp(1.25rem,5vw,1.6rem);font-weight:bold;line-height:1.35;}
+  .card-front .cat-emoji{font-size:2.2rem;margin-bottom:6px;}
+
+  /* tap button */
+  #tapBtn{
+    width:150px;height:150px;border-radius:50%;border:none;cursor:pointer;
+    font-family:inherit;font-size:2rem;font-weight:bold;color:#fff;letter-spacing:1px;
+    background:radial-gradient(circle at 35% 30%,#f87171,#dc2626 70%);
+    box-shadow:0 8px 0 #991b1b,0 16px 30px rgba(0,0,0,.35),inset 0 4px 10px rgba(255,255,255,.35);
+    transition:transform .08s, box-shadow .08s;
+    animation:tapGlow 1.8s ease-in-out infinite;
+  }
+  @keyframes tapGlow{0%,100%{filter:brightness(1)}50%{filter:brightness(1.15)}}
+  #tapBtn:active{transform:translateY(6px);box-shadow:0 2px 0 #991b1b,0 8px 14px rgba(0,0,0,.35),inset 0 4px 10px rgba(255,255,255,.35);}
+
+  .answer-btns{display:none;flex-direction:column;align-items:center;gap:12px;margin-top:4px;width:100%;}
+  .answer-btns.show{display:flex;}
+  .award-title{font-size:1.05rem;font-weight:bold;text-shadow:1px 1px 0 rgba(0,0,0,.25);}
+  .award-grid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;}
+  .award-chip{
+    display:flex;align-items:center;gap:8px;padding:8px 18px 8px 8px;border-radius:40px;
+    border:3px solid rgba(255,255,255,.55);background:rgba(255,255,255,.16);color:#fff;
+    font-family:inherit;font-size:1.05rem;font-weight:bold;cursor:pointer;transition:transform .12s, background .2s;
+  }
+  .award-chip:active{transform:scale(.93);}
+  .award-chip .ac-avatar{
+    width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:1.05rem;border:2px solid #fff;background:var(--pc,#7c3aed);
+  }
+  .award-chip.awarded{
+    background:linear-gradient(180deg,#4ade80,#16a34a);border-color:#bbf7d0;cursor:default;
+    animation:bump .5s;
+  }
+  .award-chip.awarded::after{content:"+1 ⭐";font-size:.9rem;}
+  .pt-btn{
+    padding:14px 26px;font-size:1.1rem;font-family:inherit;font-weight:bold;border:none;
+    border-radius:40px;cursor:pointer;color:#fff;transition:transform .1s;
+  }
+  .pt-btn:active{transform:scale(.94);}
+  .pt-next{background:linear-gradient(180deg,#60a5fa,#2563eb);box-shadow:0 5px 0 #1d4ed8;}
+
+  /* scoreboard */
+  .scoreboard{width:100%;margin-top:22px;}
+  .scoreboard h3{text-align:center;font-size:1rem;letter-spacing:2px;text-transform:uppercase;opacity:.85;margin-bottom:10px;}
+  .score-grid{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;}
+  .score-chip{
+    display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.16);
+    border:2px solid rgba(255,255,255,.35);border-radius:40px;padding:6px 14px 6px 6px;
+    transition:transform .2s, background .2s;
+  }
+  .score-chip.current{background:rgba(250,204,21,.35);border-color:var(--yellow);transform:scale(1.06);}
+  .score-chip .sc-avatar{
+    width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:.95rem;border:2px solid #fff;background:var(--pc,#7c3aed);
+  }
+  .score-chip .sc-name{font-weight:bold;font-size:.95rem;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .score-chip .sc-pts{background:rgba(0,0,0,.28);border-radius:14px;padding:2px 10px;font-size:.9rem;font-weight:bold;}
+  .score-chip .sc-pts.bump{animation:bump .5s;}
+  @keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.6) rotate(8deg)}100%{transform:scale(1)}}
+
+  .deck-count{margin-top:14px;font-size:.85rem;opacity:.75;text-align:center;}
+
+  /* ---------- WINNER ---------- */
+  #winnerScreen .trophy{font-size:6rem;animation:bounce 1s ease infinite;}
+  @keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-18px)}}
+  #winnerScreen .win-name{font-size:2.4rem;font-weight:bold;text-shadow:3px 3px 0 rgba(0,0,0,.25);margin:8px 0;}
+  .final-list{width:100%;max-width:380px;margin-top:20px;display:flex;flex-direction:column;gap:8px;}
+  .final-row{
+    display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.15);
+    border-radius:16px;padding:10px 16px;font-size:1.1rem;
+  }
+  .final-row .rank{font-size:1.3rem;width:34px;text-align:center;}
+  .final-row .fname{flex:1;font-weight:bold;}
+
+  /* confetti */
+  .confetti{position:fixed;top:-20px;z-index:50;pointer-events:none;animation:confFall linear forwards;}
+  @keyframes confFall{to{transform:translateY(110vh) rotate(720deg);opacity:.9;}}
+
+  footer{margin-top:26px;font-size:.8rem;opacity:.6;text-align:center;position:relative;z-index:1;}
+</style>
+</head>
+<body>
+
+<div class="bg-shape" style="width:220px;height:220px;background:#facc15;top:8%;left:-60px;"></div>
+<div class="bg-shape" style="width:160px;height:160px;background:#14b8a6;top:60%;right:-40px;animation-delay:-4s;"></div>
+<div class="bg-shape" style="width:120px;height:120px;background:#fff;bottom:6%;left:12%;animation-delay:-8s;"></div>
+<div class="bg-shape" style="width:90px;height:90px;background:#3b82f6;top:30%;right:14%;animation-delay:-2s;"></div>
+
+<!-- ================= SETUP SCREEN ================= -->
+<div class="screen active" id="setupScreen">
+  <h1 class="logo">FAMILY <span class="tap-word">TAP!</span></h1>
+  <p class="tagline">🎉 Tap. Answer. Get closer. 🎉</p>
+  <div class="panel">
+    <h2>👨‍👩‍👧‍👦 Who's playing? (2–6)</h2>
+    <div id="playerRows"></div>
+    <button class="add-player" id="addPlayerBtn" onclick="addPlayerRow()">➕ Add family member</button>
+  </div>
+  <button class="big-btn" id="startBtn" onclick="startGame()">LET'S PLAY! 🚀</button>
+</div>
+
+<!-- ================= GAME SCREEN ================= -->
+<div class="screen" id="gameScreen">
+  <div class="topbar">
+    <span class="round" id="roundLabel">Round 1</span>
+    <span style="font-weight:bold;font-size:1.1rem;">FAMILY <span style="color:var(--yellow)">TAP!</span></span>
+    <button class="icon-btn" onclick="endGame()">🏁 Finish</button>
+  </div>
+
+  <div class="turn-banner">
+    <div class="whose">It's your turn</div>
+    <div class="pname"><span class="pavatar" id="turnAvatar">🙂</span><span id="turnName">Player</span></div>
+  </div>
+
+  <div class="card-zone">
+    <div class="card" id="card">
+      <div class="card-face card-back">
+        <div class="qmark">❓</div>
+        <div class="hint">Hit the TAP button<br>to draw your question!</div>
+      </div>
+      <div class="card-face card-front" id="cardFront">
+        <div class="cat-emoji" id="catEmoji">✨</div>
+        <div class="cat" id="catLabel">Category</div>
+        <div class="question" id="questionText">Question goes here</div>
+      </div>
+    </div>
+  </div>
+
+  <button id="tapBtn" onclick="drawCard()">TAP</button>
+
+  <div class="answer-btns" id="answerBtns">
+    <div class="award-title">🎯 Who guessed it right? Tap them to give a point!</div>
+    <div class="award-grid" id="awardGrid"></div>
+    <button class="pt-btn pt-next" onclick="nextTurn()">Next player ➡️</button>
+  </div>
+
+  <div class="scoreboard">
+    <h3>⭐ Scoreboard ⭐</h3>
+    <div class="score-grid" id="scoreGrid"></div>
+  </div>
+  <div class="deck-count" id="deckCount"></div>
+</div>
+
+<!-- ================= WINNER SCREEN ================= -->
+<div class="screen" id="winnerScreen">
+  <div class="trophy">🏆</div>
+  <div style="font-size:1.1rem;letter-spacing:2px;text-transform:uppercase;opacity:.85;">And the family champion is…</div>
+  <div class="win-name" id="winName">—</div>
+  <div class="final-list" id="finalList"></div>
+  <button class="big-btn" onclick="playAgain()">PLAY AGAIN 🔄</button>
+  <button class="icon-btn" style="margin-top:14px;" onclick="backToSetup()">👨‍👩‍👧‍👦 Change players</button>
+</div>
+
+<footer>Made with ❤️ for family game night</footer>
+
+<script>
+/* ============================================================
+   QUESTION DECK — categories with color + emoji
+   ============================================================ */
+const CATEGORIES = {
+  dreams:   {label:"Dreams & Wishes",     emoji:"🌠", color:"#7c3aed"},
+  faves:    {label:"Favorites",           emoji:"💖", color:"#ec4899"},
+  memories: {label:"Memory Lane",         emoji:"📸", color:"#f97316"},
+  likely:   {label:"Most Likely To…",     emoji:"😂", color:"#14b8a6"},
+  deep:     {label:"Heart to Heart",      emoji:"💬", color:"#3b82f6"},
+  silly:    {label:"Silly & Random",      emoji:"🤪", color:"#ef4444"},
+  wyr:      {label:"Would You Rather",    emoji:"⚖️", color:"#22c55e"},
+  family:   {label:"All About Us",        emoji:"🏠", color:"#eab308"},
+};
+
+const QUESTIONS = [
+/* ---------- DREAMS & WISHES ---------- */
+["dreams","What is my dream job?"],
+["dreams","Where do I want to travel most in the world?"],
+["dreams","If I could have any superpower, what would it be?"],
+["dreams","What is one thing I want to learn before I turn 100?"],
+["dreams","If money didn't matter, how would I spend my days?"],
+["dreams","What's my dream house like — beach, mountains, or city?"],
+["dreams","If I could meet any famous person, who would it be?"],
+["dreams","What's one adventure I really want our family to go on?"],
+["dreams","If I won the lottery tomorrow, what's the first thing I'd buy?"],
+["dreams","What language do I wish I could speak fluently?"],
+["dreams","What's a skill I've always wanted but never tried to learn?"],
+["dreams","If I could live in any time period, when would it be?"],
+["dreams","What's my dream car?"],
+["dreams","If I could open my own business, what would it be?"],
+["dreams","What's one thing on my bucket list nobody here knows about?"],
+["dreams","If I could be famous for one thing, what would I choose?"],
+["dreams","What country do I most want to see with my own eyes?"],
+["dreams","What's a goal I'm working toward right now?"],
+["dreams","If I could instantly master one instrument, which one?"],
+["dreams","What would my perfect day look like from start to finish?"],
+["dreams","If I could design a theme park, what would it be about?"],
+["dreams","What animal would I love to see in the wild someday?"],
+["dreams","If I wrote a book, what would it be about?"],
+["dreams","What's a big dream I had as a little kid?"],
+["dreams","If I could trade lives with someone for a week, who?"],
+["dreams","What job would I be terrible at but secretly want to try?"],
+["dreams","If our family could move anywhere in the world, where should we go?"],
+["dreams","What's something I hope happens for our family in the next 5 years?"],
+["dreams","If I could invent anything, what would I invent?"],
+["dreams","What concert or show do I most want to see live?"],
+["dreams","If I could go to space, would I actually do it?"],
+["dreams","What's a hobby I want to start this year?"],
+["dreams","If I could ask my future self one question, what would it be?"],
+["dreams","What would I name my own restaurant, and what would it serve?"],
+["dreams","What's one place I'd go back to again and again?"],
+
+/* ---------- FAVORITES ---------- */
+["faves","What is my all-time favorite food?"],
+["faves","What movie could I watch a hundred times?"],
+["faves","What's my favorite season of the year, and why?"],
+["faves","What's my favorite thing to do on a rainy day?"],
+["faves","Which song always puts me in a good mood?"],
+["faves","What's my favorite dessert ever?"],
+["faves","What's my favorite holiday?"],
+["faves","What's my favorite animal?"],
+["faves","What's my favorite thing about our home?"],
+["faves","What's my favorite breakfast?"],
+["faves","Which color do I love the most?"],
+["faves","What's my favorite way to relax after a long day?"],
+["faves","What's my favorite game to play with the family?"],
+["faves","What's my favorite smell?"],
+["faves","What's my favorite pizza topping?"],
+["faves","What's my favorite book or story?"],
+["faves","What's my favorite thing to do outside?"],
+["faves","What's my favorite restaurant?"],
+["faves","What TV show am I obsessed with right now?"],
+["faves","What's my favorite ice cream flavor?"],
+["faves","What's my favorite sport to watch or play?"],
+["faves","What's my favorite family tradition?"],
+["faves","What's my favorite time of day — morning, afternoon, or night?"],
+["faves","What snack could I never give up?"],
+["faves","What's my favorite thing to wear?"],
+["faves","What's my favorite candy?"],
+["faves","What's my favorite drink?"],
+["faves","What's my favorite subject (in school or in life)?"],
+["faves","What's my favorite sound in the world?"],
+["faves","What app or website do I spend the most time on?"],
+["faves","What's my favorite kind of weather?"],
+["faves","What's my favorite fruit?"],
+["faves","What's my favorite joke or type of humor?"],
+["faves","What's my favorite room in the house?"],
+["faves","Who is my favorite superhero or fictional character?"],
+
+/* ---------- MEMORY LANE ---------- */
+["memories","What's my happiest childhood memory?"],
+["memories","What's the best vacation our family ever took?"],
+["memories","What's the funniest thing that ever happened to me?"],
+["memories","What's the best gift I've ever received?"],
+["memories","What's a moment when I felt really proud of myself?"],
+["memories","What's the best birthday I've ever had?"],
+["memories","What's my earliest memory?"],
+["memories","What's a time I laughed so hard I cried?"],
+["memories","What's the most embarrassing thing that's happened to me?"],
+["memories","What's a family dinner I'll never forget?"],
+["memories","What's the best surprise I've ever gotten?"],
+["memories","What's a time someone in this family really helped me?"],
+["memories","What's my favorite memory of a grandparent or relative?"],
+["memories","What's the scariest thing I've ever done?"],
+["memories","What's a smell or song that instantly takes me back in time?"],
+["memories","What's the best meal I've ever eaten, and where?"],
+["memories","What's a road trip moment I still think about?"],
+["memories","What's the first movie I remember seeing in a theater?"],
+["memories","What was my favorite toy growing up?"],
+["memories","What's a holiday memory that always makes me smile?"],
+["memories","What's a time I got in trouble that's funny now?"],
+["memories","What's the hardest I've ever worked for something?"],
+["memories","What's my favorite photo of our family, and why?"],
+["memories","What's a small everyday moment I want to remember forever?"],
+["memories","What's the best advice anyone ever gave me?"],
+["memories","What's a time I surprised myself?"],
+["memories","What's my favorite memory from this past year?"],
+["memories","What's a teacher or coach I'll never forget, and why?"],
+["memories","What was my first big fear I overcame?"],
+["memories","What's a tradition from my childhood I want to keep alive?"],
+["memories","What's the longest trip I've ever taken?"],
+["memories","What's a friend from the past I still think about?"],
+["memories","What's the best snow day / day off I ever had?"],
+["memories","What's a family inside joke, and how did it start?"],
+["memories","What's something I believed as a kid that turned out to be totally wrong?"],
+
+/* ---------- MOST LIKELY TO… (group votes!) ---------- */
+["likely","Which family member is most likely to crash out over something tiny?"],
+["likely","Who is most likely to become famous?"],
+["likely","Who is most likely to sleep through their alarm?"],
+["likely","Who is most likely to cry during a movie?"],
+["likely","Who is most likely to eat the last slice of pizza without asking?"],
+["likely","Who is most likely to survive a zombie apocalypse?"],
+["likely","Who is most likely to laugh at the worst possible moment?"],
+["likely","Who is most likely to become a millionaire?"],
+["likely","Who is most likely to trip over nothing?"],
+["likely","Who is most likely to talk to strangers anywhere we go?"],
+["likely","Who is most likely to forget where they put their phone?"],
+["likely","Who is most likely to win a reality TV show?"],
+["likely","Who is most likely to adopt five pets without telling anyone?"],
+["likely","Who is most likely to stay calm in an emergency?"],
+["likely","Who is most likely to dance in public with zero shame?"],
+["likely","Who is most likely to burn dinner?"],
+["likely","Who is most likely to spend all day in pajamas?"],
+["likely","Who is most likely to say 'I told you so'?"],
+["likely","Who is most likely to get lost even with GPS?"],
+["likely","Who is most likely to become president?"],
+["likely","Who is most likely to laugh at their own joke before finishing it?"],
+["likely","Who is most likely to spoil the ending of a movie?"],
+["likely","Who is most likely to spend their whole paycheck in one day?"],
+["likely","Who is most likely to win an argument in this family?"],
+["likely","Who is most likely to text back three days later?"],
+["likely","Who is most likely to become a stand-up comedian?"],
+["likely","Who is most likely to eat dessert before dinner?"],
+["likely","Who is most likely to be late to their own party?"],
+["likely","Who is most likely to sing in the shower at full volume?"],
+["likely","Who is most likely to believe a conspiracy theory?"],
+["likely","Who is most likely to keep a secret the longest?"],
+["likely","Who is most likely to fall asleep during a movie night?"],
+["likely","Who is most likely to bring home a stray animal?"],
+["likely","Who is most likely to go viral on the internet?"],
+["likely","Who is most likely to win a cooking competition?"],
+["likely","Who is most likely to talk their way out of trouble?"],
+["likely","Who is most likely to double-dip a chip and deny it?"],
+["likely","Who is most likely to plan the perfect family vacation?"],
+["likely","Who is most likely to forget someone's birthday?"],
+["likely","Who is most likely to become a teacher one day?"],
+
+/* ---------- HEART TO HEART ---------- */
+["deep","What's something I'm really proud of but rarely talk about?"],
+["deep","What's the biggest lesson life has taught me so far?"],
+["deep","What do I think is my best quality?"],
+["deep","What's something I find hard, that might surprise you?"],
+["deep","When do I feel most loved?"],
+["deep","What's a fear I'd like to overcome?"],
+["deep","What's one way our family makes me feel safe?"],
+["deep","What's something I wish I could tell my younger self?"],
+["deep","What does a perfect family day look like to me?"],
+["deep","What's something I want to be better at as a person?"],
+["deep","Who in my life do I look up to the most, and why?"],
+["deep","What's a compliment I've received that stuck with me?"],
+["deep","What makes me feel most confident?"],
+["deep","What's something I worry about more than people realize?"],
+["deep","What's the kindest thing anyone has ever done for me?"],
+["deep","How do I like to be cheered up when I'm sad?"],
+["deep","What's a value I hope our family never loses?"],
+["deep","What's something new I learned about myself this year?"],
+["deep","What do I hope people say about me when I'm not in the room?"],
+["deep","What's a hard moment that made me stronger?"],
+["deep","What's my favorite way to show someone I love them?"],
+["deep","What am I most grateful for right now?"],
+["deep","What's something I need more of in my life?"],
+["deep","What's a mistake that taught me something important?"],
+["deep","When was the last time I felt truly at peace?"],
+["deep","What's something I do just for me?"],
+["deep","If I could thank one person right now, who and for what?"],
+["deep","What's one thing I hope never changes about our family?"],
+["deep","What does 'home' mean to me in one sentence?"],
+["deep","What's a question I wish people asked me more often?"],
+["deep","What part of my personality comes from my parents?"],
+["deep","What's something I've forgiven that was hard to forgive?"],
+["deep","What motivates me to keep going on tough days?"],
+["deep","What's a promise I've made to myself?"],
+["deep","What moment made me realize how much this family means to me?"],
+
+/* ---------- SILLY & RANDOM ---------- */
+["silly","If I were an animal, which one would I be?"],
+["silly","What's my most-used emoji?"],
+["silly","If my life had a theme song, what would it be?"],
+["silly","What's the weirdest food combo I actually enjoy?"],
+["silly","If I were a flavor of ice cream, what flavor would I be?"],
+["silly","What would I do first if I were invisible for a day?"],
+["silly","What's my go-to dance move?"],
+["silly","If I could only eat one food for a year, what would it be?"],
+["silly","What's the weirdest dream I remember having?"],
+["silly","If I were a kitchen appliance, which one would I be?"],
+["silly","What cartoon character am I secretly most like?"],
+["silly","What's my villain origin story — the little thing that annoys me most?"],
+["silly","If I had a talking pet, what would it complain about?"],
+["silly","What would my wrestler entrance name be?"],
+["silly","If I opened the fridge at 2am, what am I looking for?"],
+["silly","What's the silliest thing I've ever cried about?"],
+["silly","If our family were a band, what instrument would I play?"],
+["silly","What's my most irrational fear?"],
+["silly","If I could talk to one type of animal, which would I choose?"],
+["silly","What's the most useless talent I have?"],
+["silly","If I were a weather forecast, what would today's be?"],
+["silly","What word do I say way too much?"],
+["silly","If I could swap voices with anyone here for a day, who?"],
+["silly","What's my zombie apocalypse weapon of choice?"],
+["silly","If I were a pizza topping, which one would I be?"],
+["silly","What smell do I weirdly love that others find strange?"],
+["silly","If aliens landed and I had to explain one human thing, what would I pick?"],
+["silly","What's the longest I've ever gone without showering (be honest)?"],
+["silly","If my pet could rate me as an owner, what score would I get?"],
+["silly","What's a sound that instantly annoys me?"],
+["silly","If I could make one thing in life free forever, what would it be?"],
+["silly","What's my 'hidden talent' that isn't actually that hidden?"],
+["silly","If I starred in a movie, what genre would it be?"],
+["silly","What conspiracy theory would I start just for fun?"],
+["silly","If snoring were a sport, who in this family wins gold?"],
+
+/* ---------- WOULD YOU RATHER ---------- */
+["wyr","Would I rather be able to fly or be invisible?"],
+["wyr","Would I rather live at the beach or in the mountains?"],
+["wyr","Would I rather give up pizza or give up chocolate forever?"],
+["wyr","Would I rather always be 10 minutes late or 2 hours early?"],
+["wyr","Would I rather have a pause button or a rewind button for life?"],
+["wyr","Would I rather talk to animals or speak every human language?"],
+["wyr","Would I rather never use the internet again or never watch TV again?"],
+["wyr","Would I rather be the funniest person or the smartest person in the room?"],
+["wyr","Would I rather explore space or the deep ocean?"],
+["wyr","Would I rather have a personal chef or a personal driver?"],
+["wyr","Would I rather sing everything I say or dance everywhere I go?"],
+["wyr","Would I rather live without music or without movies?"],
+["wyr","Would I rather always know when someone's lying or always get away with lying?"],
+["wyr","Would I rather have summer all year or winter all year?"],
+["wyr","Would I rather eat only sweet foods or only salty foods forever?"],
+["wyr","Would I rather be a famous athlete or a famous musician?"],
+["wyr","Would I rather time-travel to the past or the future?"],
+["wyr","Would I rather have a dragon or be a dragon?"],
+["wyr","Would I rather never wait in line again or never hit traffic again?"],
+["wyr","Would I rather sleep in a treehouse or a castle?"],
+["wyr","Would I rather read minds or predict the future?"],
+["wyr","Would I rather have unlimited tacos or unlimited ice cream?"],
+["wyr","Would I rather redo my last year or skip ahead one year?"],
+["wyr","Would I rather be super strong or super fast?"],
+["wyr","Would I rather live on a boat for a year or in an RV for a year?"],
+["wyr","Would I rather always have wet socks or always have a tiny rock in my shoe?"],
+["wyr","Would I rather win an Olympic medal or an Oscar?"],
+["wyr","Would I rather teleport anywhere or never need sleep?"],
+["wyr","Would I rather have breakfast for every meal or dinner for every meal?"],
+["wyr","Would I rather meet my great-great-grandparents or my great-great-grandkids?"],
+
+/* ---------- ALL ABOUT US ---------- */
+["family","What's my favorite thing we do together as a family?"],
+["family","What family tradition should we start this year?"],
+["family","What do I think makes our family different from every other family?"],
+["family","What's the funniest thing someone in this family has ever said?"],
+["family","If our family had a motto, what should it be?"],
+["family","Which family member gives the best hugs?"],
+["family","What's a meal that tastes like 'our family' to me?"],
+["family","What's my favorite thing about the person on my left?"],
+["family","If our family were a TV show, what would it be called?"],
+["family","What's a family rule I secretly appreciate?"],
+["family","Which family member do people say I'm most like?"],
+["family","What's the best thing about being part of this family?"],
+["family","What's one thing this family taught me that I'll never forget?"],
+["family","If we made a family time capsule, what would I put in it?"],
+["family","What's my favorite thing about the person on my right?"],
+["family","What superpower does each person in this family secretly have?"],
+["family","What's a trip we should take together before the kids grow up (more)?"],
+["family","Who in this family makes me laugh the most?"],
+["family","What smells or sounds remind me of our house?"],
+["family","What's one thing I want to thank this family for, right now?"],
+["family","If our family had a mascot, what would it be?"],
+["family","What's a family recipe or dish we should never lose?"],
+["family","What's the best piece of advice someone in this family gave me?"],
+["family","How would I describe our family in exactly three words?"],
+["family","What's something we don't do enough of together?"],
+["family","Which family member would I call first with amazing news?"],
+["family","What's my favorite 'ordinary' moment with this family?"],
+["family","If we won a free family day doing anything, what should we do?"],
+["family","What's one way our family has changed for the better?"],
+["family","What do I hope our family looks like in ten years?"],
+];
+
+/* ============================================================
+   GAME STATE
+   ============================================================ */
+const AVATARS = ["🦁","🦄","🐼","🦊","🐸","🐙","🐯","🦉","🐨","🦋","🐢","🦖"];
+const COLORS  = ["#7c3aed","#ec4899","#f97316","#14b8a6","#3b82f6","#ef4444"];
+const MAX_PLAYERS = 6, MIN_PLAYERS = 2;
+
+let players = [];          // {name, avatar, color, score}
+let deck = [];             // shuffled indices into QUESTIONS
+let deckPos = 0;
+let currentPlayer = 0;
+let round = 1;
+let cardDrawn = false;
+
+/* ---------- setup screen ---------- */
+function addPlayerRow(name){
+  const rows = document.getElementById("playerRows");
+  if(rows.children.length >= MAX_PLAYERS) return;
+  const i = rows.children.length;
+  const row = document.createElement("div");
+  row.className = "player-row";
+  row.innerHTML = `
+    <div class="avatar-pick" style="--pc:${COLORS[i%COLORS.length]}" data-av="${i%AVATARS.length}"
+         onclick="cycleAvatar(this)" title="Tap to change avatar">${AVATARS[i%AVATARS.length]}</div>
+    <input type="text" maxlength="14" placeholder="Player ${i+1} name" value="${name||""}" oninput="refreshStartBtn()">
+    <button class="remove-btn" onclick="this.parentElement.remove();renumber();refreshStartBtn()">✕</button>`;
+  rows.appendChild(row);
+  renumber(); refreshStartBtn();
+}
+function cycleAvatar(el){
+  let n = (parseInt(el.dataset.av)+1) % AVATARS.length;
+  el.dataset.av = n; el.textContent = AVATARS[n];
+}
+function renumber(){
+  const rows = [...document.querySelectorAll("#playerRows .player-row")];
+  rows.forEach((r,i)=>{
+    r.querySelector("input").placeholder = `Player ${i+1} name`;
+    r.querySelector(".avatar-pick").style.setProperty("--pc", COLORS[i%COLORS.length]);
+    r.querySelector(".remove-btn").style.visibility = rows.length<=MIN_PLAYERS ? "hidden" : "visible";
+  });
+  document.getElementById("addPlayerBtn").disabled = rows.length>=MAX_PLAYERS;
+}
+function refreshStartBtn(){
+  const names = [...document.querySelectorAll("#playerRows input")].map(i=>i.value.trim()).filter(Boolean);
+  document.getElementById("startBtn").disabled = names.length < MIN_PLAYERS;
+}
+
+/* ---------- game flow ---------- */
+function shuffle(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+
+function startGame(){
+  players = [];
+  document.querySelectorAll("#playerRows .player-row").forEach((r,i)=>{
+    const name = r.querySelector("input").value.trim();
+    if(name) players.push({
+      name,
+      avatar: r.querySelector(".avatar-pick").textContent,
+      color: COLORS[players.length % COLORS.length],
+      score: 0
+    });
+  });
+  if(players.length < MIN_PLAYERS) return;
+  deck = shuffle([...QUESTIONS.keys()]);
+  deckPos = 0; currentPlayer = 0; round = 1; cardDrawn = false;
+  showScreen("gameScreen");
+  resetCard(); renderTurn(); renderScores();
+}
+
+function showScreen(id){
+  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  window.scrollTo(0,0);
+}
+
+function renderTurn(){
+  const p = players[currentPlayer];
+  document.getElementById("turnName").textContent = p.name;
+  const av = document.getElementById("turnAvatar");
+  av.textContent = p.avatar; av.style.setProperty("--pc", p.color);
+  document.getElementById("roundLabel").textContent = "Round " + round;
+  document.getElementById("deckCount").textContent =
+    `🃏 ${deck.length - deckPos} questions left in the deck`;
+}
+
+function renderScores(bumpIdx){
+  const grid = document.getElementById("scoreGrid");
+  grid.innerHTML = "";
+  players.forEach((p,i)=>{
+    const chip = document.createElement("div");
+    chip.className = "score-chip" + (i===currentPlayer ? " current":"");
+    chip.innerHTML = `<div class="sc-avatar" style="--pc:${p.color}">${p.avatar}</div>
+      <div class="sc-name">${p.name}</div>
+      <div class="sc-pts${i===bumpIdx?" bump":""}">${p.score}</div>`;
+    grid.appendChild(chip);
+  });
+}
+
+function drawCard(){
+  if(cardDrawn) return;
+  if(deckPos >= deck.length){ deck = shuffle([...QUESTIONS.keys()]); deckPos = 0; }
+  const [catKey, text] = QUESTIONS[deck[deckPos++]];
+  const cat = CATEGORIES[catKey];
+  document.getElementById("catLabel").textContent = cat.label;
+  document.getElementById("catEmoji").textContent = cat.emoji;
+  document.getElementById("questionText").textContent = text;
+  document.getElementById("cardFront").parentElement.style.setProperty("--cardcolor", cat.color);
+  document.getElementById("cardFront").style.borderColor = cat.color;
+  document.getElementById("card").classList.add("flipped");
+  document.getElementById("tapBtn").style.display = "none";
+  buildAwardGrid();
+  document.getElementById("answerBtns").classList.add("show");
+  cardDrawn = true;
+}
+
+function buildAwardGrid(){
+  const grid = document.getElementById("awardGrid");
+  grid.innerHTML = "";
+  players.forEach((p,i)=>{
+    if(i === currentPlayer) return;   // the answerer can't guess their own answer
+    const chip = document.createElement("button");
+    chip.className = "award-chip";
+    chip.innerHTML = `<span class="ac-avatar" style="--pc:${p.color}">${p.avatar}</span>${p.name}`;
+    chip.onclick = ()=>{
+      if(chip.classList.contains("awarded")) return;  // one point per guesser per card
+      chip.classList.add("awarded");
+      players[i].score += 1;
+      burstConfetti(20);
+      renderScores(i);
+    };
+    grid.appendChild(chip);
+  });
+}
+
+function resetCard(){
+  document.getElementById("card").classList.remove("flipped");
+  document.getElementById("tapBtn").style.display = "block";
+  document.getElementById("answerBtns").classList.remove("show");
+  cardDrawn = false;
+}
+
+function nextTurn(){
+  currentPlayer = (currentPlayer + 1) % players.length;
+  if(currentPlayer === 0) round++;
+  resetCard();
+  renderTurn();
+  renderScores(-1);
+}
+
+function endGame(){
+  const sorted = [...players].sort((a,b)=>b.score-a.score);
+  const top = sorted[0];
+  const tied = sorted.filter(p=>p.score===top.score);
+  document.getElementById("winName").textContent =
+    tied.length>1 ? tied.map(p=>p.name).join(" & ") + " (tie!)" : `${top.avatar} ${top.name}`;
+  const medals = ["🥇","🥈","🥉","4️⃣","5️⃣","6️⃣"];
+  const list = document.getElementById("finalList");
+  list.innerHTML = "";
+  sorted.forEach((p,i)=>{
+    const row = document.createElement("div");
+    row.className = "final-row";
+    row.innerHTML = `<div class="rank">${medals[i]}</div>
+      <div class="sc-avatar" style="--pc:${p.color};width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff;background:${p.color}">${p.avatar}</div>
+      <div class="fname">${p.name}</div><div>${p.score} pts</div>`;
+    list.appendChild(row);
+  });
+  showScreen("winnerScreen");
+  burstConfetti(90);
+}
+
+function playAgain(){
+  players.forEach(p=>p.score=0);
+  deck = shuffle([...QUESTIONS.keys()]); deckPos = 0;
+  currentPlayer = 0; round = 1;
+  showScreen("gameScreen");
+  resetCard(); renderTurn(); renderScores();
+}
+function backToSetup(){ showScreen("setupScreen"); refreshStartBtn(); }
+
+/* ---------- confetti ---------- */
+const CONF_COLORS = ["#facc15","#ec4899","#14b8a6","#3b82f6","#f97316","#22c55e","#ffffff"];
+function burstConfetti(n){
+  for(let i=0;i<n;i++){
+    const c = document.createElement("div");
+    c.className = "confetti";
+    const size = 6+Math.random()*8;
+    c.style.cssText = `left:${Math.random()*100}vw;width:${size}px;height:${size*1.4}px;
+      background:${CONF_COLORS[Math.floor(Math.random()*CONF_COLORS.length)]};
+      border-radius:${Math.random()>.5?"50%":"3px"};
+      animation-duration:${2+Math.random()*2.5}s;animation-delay:${Math.random()*.6}s;`;
+    document.body.appendChild(c);
+    setTimeout(()=>c.remove(), 5500);
+  }
+}
+
+/* init two starter rows */
+addPlayerRow(); addPlayerRow();
+refreshStartBtn();
+</script>
+</body>
+</html>
